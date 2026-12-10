@@ -7,7 +7,7 @@ export const ar = {
   'header.nav.portfolio': 'معرض أعمالنا',
   'header.nav.digitalProducts': 'منتجاتنا الرقمية',
   'header.nav.about': 'عن رستقة',
-  'header.nav.blog': 'المدونة',
+  'header.nav.blog': 'المقالات',
   'header.nav.contact': 'تواصل معنا',
   'header.nav.faq': 'الأسئلة الشائعة',
 
