@@ -34,6 +34,9 @@ function WorksContent() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkDeleteModal, setBulkDeleteModal] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [moveModalOpen, setMoveModalOpen] = useState(false);
+  const [moveCompanyId, setMoveCompanyId] = useState("");
+  const [moving, setMoving] = useState(false);
 
   useEffect(() => {
     loadWorks();
@@ -164,6 +167,37 @@ function WorksContent() {
 
     setBulkDeleting(false);
     setBulkDeleteModal(false);
+  };
+
+  // نقل الأعمال المحددة لشركة: بيغيّر الفئة والشركة بس، بدون إرسال أي ملف،
+  // فالميديا والعنوان والوصف وباقي الحقول بتضل متل ما هي
+  const handleBulkMoveConfirm = async () => {
+    if (!moveCompanyId) return;
+
+    setMoving(true);
+    setError("");
+    const ids = Array.from(selectedIds);
+    const failedIds: string[] = [];
+
+    for (const id of ids) {
+      try {
+        await worksAPI.update(id, { category: "CORPORATE", companyId: moveCompanyId });
+      } catch {
+        failedIds.push(id);
+      }
+    }
+
+    await loadWorks();
+    loadClientOptions();
+    setSelectedIds(new Set(failedIds));
+
+    if (failedIds.length > 0) {
+      setError(`تم نقل ${ids.length - failedIds.length} من ${ids.length}. فشل نقل ${failedIds.length} عمل، جرّبي مرة ثانية.`);
+    }
+
+    setMoving(false);
+    setMoveModalOpen(false);
+    setMoveCompanyId("");
   };
 
   const getTypeLabel = (type: WorkType) => {
@@ -343,13 +377,22 @@ function WorksContent() {
                 >
                   {selectedIds.size === works.length ? "إلغاء تحديد الكل" : `تحديد الكل بهالصفحة (${works.length})`}
                 </button>
-                <button
-                  onClick={() => setBulkDeleteModal(true)}
-                  disabled={selectedIds.size === 0}
-                  className="px-4 py-2 rounded-lg border-2 border-error text-error hover:bg-error/10 transition-colors text-sm disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  حذف المحدد ({selectedIds.size})
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setMoveModalOpen(true)}
+                    disabled={selectedIds.size === 0}
+                    className="px-4 py-2 rounded-lg border-2 border-primary text-primary hover:bg-primary/10 transition-colors text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    نقل المحدد لشركة ({selectedIds.size})
+                  </button>
+                  <button
+                    onClick={() => setBulkDeleteModal(true)}
+                    disabled={selectedIds.size === 0}
+                    className="px-4 py-2 rounded-lg border-2 border-error text-error hover:bg-error/10 transition-colors text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    حذف المحدد ({selectedIds.size})
+                  </button>
+                </div>
               </div>
             )}
 
@@ -547,6 +590,55 @@ function WorksContent() {
         cancelText="إلغاء"
         variant="danger"
       />
+
+      {/* Bulk Move To Company Modal */}
+      {moveModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => !moving && setMoveModalOpen(false)}
+          />
+          <div className="relative bg-white rounded-2xl shadow-2xl max-w-md w-full p-8">
+            <h3 className="text-2xl font-bold text-foreground mb-3 text-center">نقل الأعمال لشركة</h3>
+            <p className="text-foreground/70 leading-relaxed text-center mb-6">
+              رح تتحول {selectedIds.size} عمل محدد لفئة &quot;شركة&quot; وتنربط بالشركة اللي بتختاريها.
+              الملفات والعنوان والوصف ما بيتغيّروا.
+            </p>
+
+            <label className="block text-sm font-medium text-foreground mb-2">الشركة</label>
+            <select
+              value={moveCompanyId}
+              onChange={(e) => setMoveCompanyId(e.target.value)}
+              disabled={moving}
+              className="w-full px-4 py-2 rounded-lg bg-input-bg text-foreground border-2 border-border focus:border-primary focus:outline-none mb-6"
+            >
+              <option value="">اختاري الشركة</option>
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => setMoveModalOpen(false)}
+                disabled={moving}
+                className="flex-1 px-6 py-3 rounded-xl border-2 border-border text-foreground hover:bg-accent transition-all font-medium disabled:opacity-40"
+              >
+                إلغاء
+              </button>
+              <button
+                onClick={handleBulkMoveConfirm}
+                disabled={!moveCompanyId || moving}
+                className="flex-1 px-6 py-3 rounded-xl bg-primary hover:bg-primary/90 text-white transition-all font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {moving ? "جاري النقل..." : "نقل"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
